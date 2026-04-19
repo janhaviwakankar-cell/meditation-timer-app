@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meditation Timer</title>
+    <style>
+        body {
+            background-color: #1E293B; 
+            color: white;
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            overflow: hidden; /* Prevents scrolling so it feels like an app */
+        }
+
+        /* --- SCREEN NAVIGATION STYLES --- */
+        .screen {
+            display: none; /* Hides screens by default */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .screen.active {
+            display: flex; /* Only shows the active screen */
+        }
+
+        /* The Updated, High-Contrast Navigation Buttons */
+        .nav-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #475569; 
+            border: 1px solid #94A3B8; 
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease; 
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); 
+        }
+
+        .nav-btn:hover {
+            background: #64748B; 
+            transform: translateY(-2px); 
+        }
+
+        .nav-btn.left {
+            right: auto;
+            left: 20px;
+        }
+
+        /* --- HOME SCREEN STYLES (Timer & Sound) --- */
+        .timer-container { display: flex; align-items: center; margin-bottom: 30px; }
+        .colon { font-size: 80px; font-weight: bold; margin: 0 10px; padding-bottom: 10px; }
+        .timer-container input {
+            background: transparent; border: none; color: white;
+            font-size: 80px; font-weight: bold; width: 110px;
+            text-align: center; outline: none; letter-spacing: 2px;
+        }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+        .button-group { display: flex; gap: 20px; margin-bottom: 40px; }
+        .start-button, .reset-button {
+            padding: 15px 40px; font-size: 20px; border-radius: 50px; cursor: pointer; transition: 0.3s;
+        }
+        .start-button { background-color: #10B981; color: white; border: none; width: 140px; }
+        .start-button:hover { background-color: #059669; }
+        .reset-button { background-color: transparent; color: white; border: 2px solid #64748B; }
+        .reset-button:hover { background-color: #64748B; }
+
+        .sound-controls { display: flex; gap: 15px; margin-bottom: 20px; }
+        .sound-btn {
+            background-color: #334155; border: none; width: 55px; height: 55px;
+            font-size: 24px; border-radius: 50%; cursor: pointer; transition: 0.3s;
+        }
+        .sound-btn.active { background-color: #10B981; box-shadow: 0 0 15px rgba(16, 185, 129, 0.5); }
+        .volume-container { display: flex; align-items: center; gap: 10px; width: 220px; }
+        input[type=range] { width: 100%; accent-color: #10B981; }
+
+        /* --- PROFILE SCREEN STYLES (Gamification) --- */
+        .stats-header { text-align: center; margin-bottom: 30px; margin-top: 40px; }
+        .streak { font-size: 24px; color: #F59E0B; font-weight: bold; margin-bottom: 10px; }
+        .total-mins { font-size: 60px; font-weight: bold; color: #10B981; }
+        .total-label { font-size: 16px; color: #94A3B8; text-transform: uppercase; letter-spacing: 2px; }
+
+        .history-container {
+            width: 100%; max-width: 400px; background: #0F172A; 
+            border-radius: 15px; padding: 20px; margin-bottom: 30px;
+            max-height: 200px; overflow-y: auto;
+        }
+        .history-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; border-bottom: 1px solid #334155;
+        }
+        .history-item:last-child { border-bottom: none; }
+        .delete-btn { background: none; border: none; color: #EF4444; font-size: 18px; cursor: pointer; }
+
+        .badges-container { display: flex; gap: 20px; }
+        .badge {
+            width: 70px; height: 70px; border-radius: 50%; background: #334155;
+            display: flex; align-items: center; justify-content: center; font-size: 30px;
+            filter: grayscale(100%); opacity: 0.5; transition: 0.5s;
+        }
+        .badge.unlocked { filter: grayscale(0%); opacity: 1; box-shadow: 0 0 20px rgba(245, 158, 11, 0.4); }
+        .badge-label { text-align: center; font-size: 12px; margin-top: 5px; color: #94A3B8; }
+    </style>
+</head>
+<body>
+
+    <div id="home-screen" class="screen active">
+        <button class="nav-btn" onclick="switchScreen('profile-screen')">👤 Profile</button>
+
+        <div class="timer-container">
+            <input type="number" id="min-input" value="10" min="0" max="99">
+            <span class="colon">:</span>
+            <input type="number" id="sec-input" value="00" min="0" max="59">
+        </div>
+        
+        <div class="button-group">
+            <button class="start-button">Start</button>
+            <button class="reset-button">Reset</button>
+        </div>
+
+        <div class="sound-controls">
+            <button class="sound-btn" data-sound="rain">🌧️</button>
+            <button class="sound-btn" data-sound="forest">🌲</button>
+            <button class="sound-btn" data-sound="ocean">🌊</button>
+            <button class="sound-btn" id="mute-btn">🔇</button>
+        </div>
+
+        <div class="volume-container">
+            <span style="font-size: 20px;">🔊</span>
+            <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.5">
+        </div>
+    </div>
+
+    <div id="profile-screen" class="screen">
+        <button class="nav-btn left" onclick="switchScreen('home-screen')">🔙 Back</button>
+        <button class="nav-btn" onclick="alert('Sharing to Instagram/WhatsApp!')">📤 Share</button>
+
+        <div class="stats-header">
+            <div class="streak">🔥 3 Day Streak</div>
+            <div class="total-mins" id="total-display">0</div>
+            <div class="total-label">Total Minutes</div>
+        </div>
+
+        <div class="history-container" id="history-list">
+            <div style="text-align:center; color:#94A3B8; padding: 10px;">No sessions yet. Start meditating!</div>
+        </div>
+
+        <h3 style="color: #94A3B8; margin-bottom: 15px;">Achievements</h3>
+        <div class="badges-container">
+            <div>
+                <div class="badge" id="badge-10">🥉</div>
+                <div class="badge-label">10 Min</div>
+            </div>
+            <div>
+                <div class="badge" id="badge-50">🥈</div>
+                <div class="badge-label">50 Min</div>
+            </div>
+            <div>
+                <div class="badge" id="badge-100">🏆</div>
+                <div class="badge-label">100 Min</div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audio-rain" src="rain.mp3" loop></audio>
+    <audio id="audio-forest" src="forest.mp3" loop></audio>
+    <audio id="audio-ocean" src="ocean.mp3" loop></audio>
+    <audio id="audio-chime" src="chime.mp3"></audio> 
+
+    <script>
+        // --- NAVIGATION LOGIC (Single Page App) ---
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // --- DATA TRACKING (Epic 3 & 4) ---
+        let totalMinutesMeditated = 0;
+        let sessionHistory = [];
+
+        function addSessionToHistory(minutes) {
+            if(minutes <= 0) return; 
+            
+            totalMinutesMeditated += minutes;
+            document.getElementById('total-display').textContent = totalMinutesMeditated;
+
+            const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const id = Date.now(); 
+            sessionHistory.unshift({ id, date, minutes }); 
+
+            checkBadges();
+            renderHistory();
+        }
+
+        function deleteSession(id, minutes) {
+            totalMinutesMeditated -= minutes;
+            document.getElementById('total-display').textContent = totalMinutesMeditated;
+            
+            sessionHistory = sessionHistory.filter(session => session.id !== id);
+            
+            renderHistory();
+            checkBadges();
+        }
+
+        function renderHistory() {
+            const listDiv = document.getElementById('history-list');
+            if (sessionHistory.length === 0) {
+                listDiv.innerHTML = '<div style="text-align:center; color:#94A3B8; padding: 10px;">No sessions yet.</div>';
+                return;
+            }
+
+            listDiv.innerHTML = ''; 
+            sessionHistory.forEach(session => {
+                listDiv.innerHTML += `
+                    <div class="history-item">
+                        <span>🗓️ ${session.date} - <strong>${session.minutes} min</strong></span>
+                        <button class="delete-btn" onclick="deleteSession(${session.id}, ${session.minutes})">🗑️</button>
+                    </div>
+                `;
+            });
+        }
+
+        function checkBadges() {
+            if (totalMinutesMeditated >= 10) document.getElementById('badge-10').classList.add('unlocked');
+            else document.getElementById('badge-10').classList.remove('unlocked');
+
+            if (totalMinutesMeditated >= 50) document.getElementById('badge-50').classList.add('unlocked');
+            else document.getElementById('badge-50').classList.remove('unlocked');
+
+            if (totalMinutesMeditated >= 100) document.getElementById('badge-100').classList.add('unlocked');
+            else document.getElementById('badge-100').classList.remove('unlocked');
+        }
+
+        // --- TIMER LOGIC (Epic 1) ---
+        let timerId = null;
+        let isRunning = false;
+        let baseTimeInSeconds = 0; 
+        let startedWithMinutes = 0; 
+
+        const minInput = document.getElementById('min-input');
+        const secInput = document.getElementById('sec-input');
+        const startButton = document.querySelector('.start-button');
+        const resetButton = document.querySelector('.reset-button');
+
+        function updateDisplay(timeInSeconds) {
+            const minutes = Math.floor(timeInSeconds / 60);
+            const seconds = timeInSeconds % 60;
+            minInput.value = minutes < 10 ? '0' + minutes : minutes;
+            secInput.value = seconds < 10 ? '0' + seconds : seconds;
+        }
+
+        startButton.addEventListener('click', () => {
+            if (!isRunning) {
+                let currentMins = parseInt(minInput.value) || 0;
+                let currentSecs = parseInt(secInput.value) || 0;
+                
+                baseTimeInSeconds = (currentMins * 60) + currentSecs;
+                startedWithMinutes = currentMins; 
+                
+                let timeLeft = baseTimeInSeconds;
+                if (timeLeft <= 0) return; 
+
+                isRunning = true;
+                startButton.textContent = 'Pause'; 
+                minInput.disabled = true;
+                secInput.disabled = true;
+                
+                timerId = setInterval(() => {
+                    if (timeLeft > 0) {
+                        timeLeft--; 
+                        updateDisplay(timeLeft); 
+                    } else {
+                        clearInterval(timerId);
+                        isRunning = false;
+                        startButton.textContent = 'Start';
+                        minInput.disabled = false; 
+                        secInput.disabled = false;
+                        
+                        document.getElementById('audio-chime').play(); 
+                        stopAllSounds(); 
+                        soundButtons.forEach(btn => btn.classList.remove('active'));
+                        
+                        addSessionToHistory(startedWithMinutes);
+                        setTimeout(() => alert(`Session Complete! Logged ${startedWithMinutes} minutes.`), 500); 
+                    }
+                }, 1000); 
+            } else {
+                clearInterval(timerId);
+                isRunning = false;
+                startButton.textContent = 'Resume';
+            }
+        });
+
+        resetButton.addEventListener('click', () => {
+            clearInterval(timerId); 
+            isRunning = false; 
+            updateDisplay(baseTimeInSeconds); 
+            startButton.textContent = 'Start'; 
+            minInput.disabled = false;
+            secInput.disabled = false;
+        });
+
+        // --- SOUND LOGIC (Epic 2) ---
+        const soundButtons = document.querySelectorAll('.sound-btn[data-sound]');
+        const muteBtn = document.getElementById('mute-btn');
+        const volumeSlider = document.getElementById('volume-slider');
+
+        function stopAllSounds() {
+            document.getElementById('audio-rain').pause();
+            document.getElementById('audio-forest').pause();
+            document.getElementById('audio-ocean').pause();
+        }
+
+        soundButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const soundName = button.getAttribute('data-sound');
+                const audioElement = document.getElementById(`audio-${soundName}`);
+
+                if (button.classList.contains('active')) {
+                    button.classList.remove('active');
+                    audioElement.pause();
+                } else {
+                    soundButtons.forEach(btn => btn.classList.remove('active'));
+                    muteBtn.classList.remove('active'); 
+                    stopAllSounds();
+                    button.classList.add('active');
+                    audioElement.currentTime = 0; 
+                    audioElement.play();
+                }
+            });
+        });
+
+        muteBtn.addEventListener('click', () => {
+            stopAllSounds();
+            soundButtons.forEach(btn => btn.classList.remove('active')); 
+            muteBtn.classList.add('active'); 
+        });
+
+        volumeSlider.addEventListener('input', (e) => {
+            const newVolume = e.target.value;
+            document.getElementById('audio-rain').volume = newVolume;
+            document.getElementById('audio-forest').volume = newVolume;
+            document.getElementById('audio-ocean').volume = newVolume;
+            document.getElementById('audio-chime').volume = newVolume; 
+        });
+        volumeSlider.dispatchEvent(new Event('input'));
+    </script>
+</body>
+</html>
